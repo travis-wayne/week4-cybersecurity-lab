@@ -33,8 +33,8 @@ pnpm reset
 
 ## Class guides
 
-- [Instructor guide](./INSTRUCTOR_GUIDE.md)
-- [Student guide](./STUDENT_GUIDE.md)
+- [Instructor guide](./docs/INSTRUCTOR_GUIDE.md)
+- [Student guide](./docs/STUDENT_GUIDE.md)
 
 ## Learner walkthrough
 
