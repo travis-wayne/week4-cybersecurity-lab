@@ -1,148 +1,189 @@
 # Week 4 Cybersecurity Lab
 
-This repository contains **Meridian Desk SSO Playground**, a deliberately vulnerable web app for
-the Week 4 Monday authentication class. Learners investigate session tokens and a flawed SSO
-role-validation flow, then demonstrate the impact by retrieving a fictional admin-only incident
-case.
+This repository contains two classroom exercises in the Meridian Desk learning environment:
 
-> **Authorized use only:** Run this lab in the classroom environment and test only
-> `http://localhost:3001`. It contains intentional authentication weaknesses. Do not expose it
-> to the public internet or use its techniques against real accounts or services.
+- **Monday — Authentication:** learners inspect JWT sessions and investigate a weak signing
+  secret and a client-controlled SSO role. A fictional admin-only incident record demonstrates
+  the impact.
+- **Tuesday — SQL injection:** learners use the browser DevTools Console to search a fictional
+  e-commerce catalog and work through three stages: bypass the published-product filter, expose
+  synthetic customer records, and retrieve a restricted fulfillment case from the same in-memory
+  SQLite database. The individual case flag is unique to each learner's local server instance.
 
-## What learners do
+The Tuesday lab is a separate module. It does not replace or change the Monday authentication
+exercises.
 
-1. Sign in as a normal learner and inspect the session claims.
-2. Try to read the restricted incident case; the expected result is **403**.
-3. Use the browser-based SSO exercise or the optional terminal track to demonstrate the role flaw.
-4. Retrieve case `IR-204` and record evidence marker `LAB-IR-204-ORCHID`.
-5. Explain the impact and map the flaws to authentication and access-control defenses.
-
-The case is synthetic. It contains no real people, credentials, or operational secrets.
+> **Teaching simulation only:** This project intentionally contains vulnerable training routes.
+> It is not suitable for real users or production. Keep it on localhost and use only the fake data
+> included in this repository. Do not expose it to a network or test real systems.
 
 ## Repository layout
 
 ```text
 week4-cybersecurity-lab/
-|-- README.md
-`-- monday-auth-lab/
-    |-- server.js
-    |-- server.test.js
-    |-- package.json
-    |-- pnpm-lock.yaml
-    |-- reset.js
-    |-- monday/
-    |   `-- FLAWS.md
-    `-- data/       # Generated local account store; ignored by Git
+|-- package.json / pnpm-lock.yaml # one install and command entry point
+|-- monday-auth-lab/              # Monday app and existing authentication exercises
+`-- tuesday-SQL-injection-lab/    # Tuesday routes, fake store database, console lesson, tests, guides
 ```
 
-[`monday-auth-lab/.gitignore`](./monday-auth-lab/.gitignore). They are local teaching materials;
-they will not be present in a checkout unless distributed separately. The browser exercise is
-available in the app regardless. The optional `pnpm lab:forge` command requires
-`monday-auth-lab/scripts/forge-local-token.js`.
+Both day modules run through one Express server. The Tuesday folder does not create a second
+server or require a second checkout.
 
 ## Requirements
 
 - Node.js 20 or newer
-- pnpm 11.21.x (the package declares its expected package-manager version)
+- Corepack and pnpm 11.21.0
 - A modern browser
 
-## Start the lab
+## Clone and install
+
+```bash
+git clone https://github.com/travis-wayne/week4-cybersecurity-lab.git
+cd week4-cybersecurity-lab
+node --version
+corepack pnpm install --frozen-lockfile
+```
 
 In PowerShell, from the repository root:
 
 ```powershell
-Set-Location .\monday-auth-lab
-pnpm install
-pnpm test
-pnpm start
+node --version
+corepack pnpm install --frozen-lockfile
 ```
 
-Keep that terminal open while the server is running. Browse to
-[`http://localhost:3001`](http://localhost:3001).
+## Start the lab
 
-## Classroom accounts and local data
+Run checks and tests before class:
 
-| Account | Username | Password | Intended use |
-|---|---|---|---|
-| Learner | `learner` | `learner` | Student exercises |
-| Admin | `admin` | `admin123` | Instructor comparison only |
+```bash
+corepack pnpm check
+corepack pnpm test
+```
 
-Learners may also create accounts from the sign-in page. New account records are stored in
-`monday-auth-lab/data/users.json`, with salted password hashes. This is local lab storage, not a
-production account system.
+Start the single local server:
 
-## Reset before class
+```bash
+corepack pnpm start
+```
 
-Start the server first. In a second PowerShell terminal:
+The server binds to **127.0.0.1 only** on port **3001**. Open the Tuesday exercise at
+[`http://127.0.0.1:3001/tuesday`](http://127.0.0.1:3001/tuesday). Monday's sign-in page is at
+[`http://127.0.0.1:3001/`](http://127.0.0.1:3001/). Stop the server with `Ctrl+C`.
+
+If port 3001 is already in use, choose a different local port; the host remains fixed:
+
+```bash
+PORT=3003 corepack pnpm start
+```
 
 ```powershell
-Set-Location .\monday-auth-lab
-pnpm reset
+$env:PORT = "3003"
+corepack pnpm start
 ```
 
-Reset removes registered accounts, clears the activity log, invalidates existing sessions, and
-recreates the learner and admin demo accounts. Learners will need to sign in again. Reset is
-available only from the same machine as the lab server.
+The terminal prints the actual loopback URL. Do not add a host override or expose the service to
+the LAN.
 
-## Monday exercise walkthrough
+## Tuesday: SQL injection exercise
 
-### Browser-only path
+1. Each learner starts their own local server, browses to `/tuesday`, and confirms the address
+   begins with `http://127.0.0.1:`.
+2. Open browser DevTools with **F12**, select **Console**, and run the normal `notebook` search
+   shown on the page.
+3. Run Payload 1 to observe Boolean logic exposing the three draft products.
+4. Run Payload 2, the guided customer-disclosure demonstration. Do not change the guided command
+   or test any other site.
+5. Optionally enter the same local search values in the page's visible input field and compare its
+   results; it calls the same fixed local search route.
+6. Individually complete Payload 3: investigate fictional order `ORD-9005`, retrieve its
+   restricted case note and unique flag, then verify it in the Console.
+7. Submit evidence of all three stages and the flag for Thursday's patch and retest. Keep the
+   server running until evidence is captured; restarting creates a new flag.
 
-1. Sign in with `learner` / `learner`.
-2. Open **My Session** and inspect claims such as `sub`, `role`, and `iss`.
-3. Open **Lab Console** and click **Check case as learner**. Note the expected `403`.
-4. Click **Run SSO request**. The intentionally flawed endpoint accepts the client-supplied
-   `isAdmin: true` and returns a token with the admin role.
-5. Click **Retrieve restricted case**. The UI sends that token to the protected API and shows the
-   case ID and evidence marker.
-6. Record the request, both results, the marker, and a defensive mapping in the evidence summary.
+The local database contains 13 fictional products, 8 synthetic customer profiles, 8 fictional
+orders, and one restricted synthetic case file. Payload 1 returns all 13 products, including 3
+drafts; Payload 2 returns 10 published products and all 8 fake customer records; Payload 3 returns
+the case record and a different random flag for each local server process. Every customer email uses the reserved
+`.test` domain; no real user, password, payment data, or address is stored. The results demonstrate
+data disclosure through this one local search route.
 
-### Optional terminal path
+See [the Tuesday student notes](./tuesday-SQL-injection-lab/README.md) for the short walkthrough
+and [the facilitator guide](./tuesday-SQL-injection-lab/FACILITATOR_GUIDE.md) for rehearsal details,
+expected results, and troubleshooting.
 
-The local teaching script starts with a valid learner `md_session` token, changes its role claim,
-and requests the restricted case from the fixed local address. If the ignored `scripts/` folder is
-available:
+### Why the route is vulnerable
 
-```powershell
-Set-Location .\monday-auth-lab
-pnpm lab:forge
+The isolated training function is
+[`searchCatalogVulnerable`](./tuesday-SQL-injection-lab/search-handler.js), which inserts the
+bounded search value into a fixed SQL statement. The database is a real `sql.js` SQLite database
+held in memory; no database file is written. The defensive follow-up is to use a prepared,
+parameterized statement so SQL instructions and user data remain separate. Input length limits
+alone do not prevent SQL injection.
+
+The lesson maps to **OWASP Top 10:2025 A05 — Injection**. It is intentionally narrow and does not
+cover all injection types or demonstrate a complete production security review.
+
+## Monday: authentication exercises
+
+The Monday playground remains available at `/`. Learners use the demo account `learner` /
+`learner`, inspect the session on **My Session**, and follow the browser exercises in **Lab
+Console**. The SSO role flaw can be used to retrieve the fictional case `IR-204` and evidence
+marker `LAB-IR-204-ORCHID`.
+
+The app also supports local account registration. Account records are stored under `monday-auth-lab/data/users.json` and are ignored by Git. From
+the repository root, clear registrations, activity, and sessions while retaining the demo
+accounts by running:
+
+```bash
+corepack pnpm reset
 ```
 
-Copy the token value from the local browser cookie and paste it at the prompt. The script prints
-the case ID and evidence marker, but not the generated token. It accepts no target URL.
+The reset endpoint is limited to loopback requests.
 
-### What the flaws demonstrate
-
-- **Weak JWT signing secret:** a token with changed claims can be signed using the lab’s hardcoded,
-  intentionally weak key.
-- **Client-controlled SSO role:** `POST /api/sso/validate` trusts `isAdmin` or `role` from the
-  request instead of a verified identity-provider assertion.
-- **Impact:** an admin-role token can read `GET /api/admin/case`, which is denied to a normal
-  learner.
-
-See [`monday-auth-lab/monday/FLAWS.md`](./monday-auth-lab/monday/FLAWS.md) for flaw locations and
-suggested defensive controls.
-
-## Useful routes
+## Routes
 
 | Route | Purpose |
 |---|---|
-| `/` | Sign in |
-| `/register` | Create a learner account |
-| `/my-session` | Inspect current session claims |
-| `/lab` | Browser exercises and evidence summary |
-| `/admin` | Admin Centre page |
-| `POST /api/sso/validate` | Intentionally flawed SSO validation exercise |
-| `GET /api/admin/case` | Admin-only synthetic incident case |
-| `POST /api/reset` | Local instructor reset; clears registrations and sessions |
+| `/` | Monday sign-in page |
+| `/dashboard` | Monday learner workspace |
+| `/my-session` | Monday session claims |
+| `/lab` | Monday browser exercises |
+| `/admin` | Monday admin exercise |
+| `/tuesday` | Tuesday SQL injection lesson |
+| `/api/tuesday/search?q=...` | Fixed local catalog search; GET only |
+| `/api/tuesday/verify-flag` | Local per-instance flag verifier; POST only |
+| `/api/sso/validate` | Intentionally flawed Monday SSO exercise |
+| `/api/admin/case` | Admin-only fictional Monday incident case |
+| `/api/reset` | Loopback-only Monday classroom reset |
 
-## Tests
+The Tuesday search endpoint accepts one bounded `q` value, returns at most 20 fake rows, and does
+not return SQL text or echo the search value. The separate flag verifier reports only whether the
+submitted flag matches the current local instance. Neither route accepts a target selector or
+connects to an external service. Browser-console helpers call only these fixed local routes.
 
-Run the focused suite from `monday-auth-lab`:
+## Package scripts and offline behavior
 
-```powershell
-pnpm test
-```
+- `corepack pnpm start` — start the single local app.
+- `corepack pnpm test` — run the offline Node test suite.
+- `corepack pnpm check` — check JavaScript syntax and confirm the local SQL.js WASM asset exists.
+- `corepack pnpm reset` — reset Monday demo accounts and activity while the server is running.
 
-The tests cover sign-in, registration, logout, reset, the two intentional flaws, and access to the
-restricted case.
+After the locked dependencies are installed, the Tuesday page loads its CSS, JavaScript, and
+SQLite WASM from local files. The exercise makes no analytics, telemetry, external API, CDN, or
+remote-font requests. The in-memory catalog is recreated at server startup and is lost when the
+process stops.
+
+## Repository notes
+
+`monday-auth-lab/docs/` and `monday-auth-lab/scripts/` are intentionally Git-ignored as previously
+requested. The distributed Tuesday student notes and facilitator guide are outside those ignored
+folders. The optional Monday terminal helper under `scripts/`, if present locally, will not be
+included in a Git checkout.
+
+## Safety and scope
+
+- Use only on the student's own computer with the bundled fictional data.
+- The production listener explicitly binds to `127.0.0.1`; `PORT` may change the port only.
+- Do not deploy, tunnel, port-forward, or expose this intentionally vulnerable application.
+- Do not test any real service or enter real personal data, credentials, or secrets.
+- Treat all results and evidence markers as disposable classroom evidence, not production data.

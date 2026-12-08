@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const tuesdayRoutes = require('../tuesday-SQL-injection-lab/routes');
 
 const app = express();
 const JWT_SECRET = 'meridian-week4';
@@ -23,6 +24,7 @@ const incidentCase = Object.freeze({
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+app.use(tuesdayRoutes);
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   return {
@@ -461,6 +463,7 @@ function authPage(req, res, register = false) {
           <h2>Work clearly. Collaborate securely.</h2>
           <p>${register ? 'Create a learner account for the classroom workspace.' : 'Sign in to access your Meridian Desk workspace.'}</p>
         </div>
+        <a href="/tuesday" style="color:#dcebf3;font-weight:700">Open Tuesday SQL injection lab</a>
         <small style="color:#9fb1c1">Meridian Week 4 · Authentication Lab</small>
       </section>
       <section class="login-main">
@@ -537,6 +540,7 @@ function authShell(req, res, active, title, subtitle, content, wide = false) {
         <a class="nav-link${active === 'session' ? ' active' : ''}" href="/my-session">My Session</a>
         <a class="nav-link${active === 'admin' ? ' active' : ''}" href="/admin">Admin Centre</a>
         <a class="nav-link${active === 'lab' ? ' active' : ''}" href="/lab">Lab Console</a>
+        <a class="nav-link" href="/tuesday">Tuesday SQL lab</a>
       </nav>
       <div class="lab-mode"><strong>Week 4 lab</strong><br>Local classroom environment</div>
     </aside>
@@ -912,10 +916,35 @@ OWASP defensive mapping:
   `, true);
 });
 
-if (require.main === module) {
-  app.listen(3001, () => {
-    console.log('Meridian Desk SSO Playground on http://localhost:3001');
+function startServer(port = process.env.PORT || 3001) {
+  const parsedPort = Number(port);
+  if (!Number.isInteger(parsedPort) || parsedPort < 0 || parsedPort > 65535) {
+    throw new Error('PORT must be a whole number between 0 and 65535.');
+  }
+
+  const server = app.listen(parsedPort, '127.0.0.1', () => {
+    const actualPort = server.address().port;
+    console.log(`Meridian Desk local lab on http://127.0.0.1:${actualPort}`);
   });
+  server.on('error', (error) => {
+    if (error.code === 'EADDRINUSE') {
+      console.error(`Port ${parsedPort} is already in use. Try PORT=3003 pnpm start.`);
+    } else {
+      console.error('The local lab server could not start.');
+    }
+    process.exitCode = 1;
+  });
+  return server;
+}
+
+if (require.main === module) {
+  try {
+    startServer();
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }
 
 module.exports = app;
+module.exports.startServer = startServer;

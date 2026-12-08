@@ -1,87 +1,77 @@
-# Meridian Desk SSO Playground
+# Meridian Desk Week 4 Lab
 
-This is the Week 4 Monday authentication lab. It provides two intentional vulnerabilities:
-a weak JWT signing secret and a client-controlled SSO role.
+This folder contains the Monday authentication exercises and the separate Tuesday SQL injection
+lesson. Both use one Express server; the Tuesday search does not depend on or modify the Monday
+authentication routes.
 
-## Run
+> **Teaching simulation only:** The app intentionally includes vulnerable training code. It is not
+> suitable for real users or production. Keep it on localhost.
 
-```powershell
-pnpm install
-pnpm start
+## Requirements and startup
+
+Use Node.js 20 or newer and pnpm 11.21.0. From the repository root:
+
+```bash
+corepack pnpm install --frozen-lockfile
+corepack pnpm check
+corepack pnpm test
+corepack pnpm start
 ```
 
-The lab listens on `http://localhost:3001`.
+The app listens on `127.0.0.1:3001`. Open the Tuesday lesson at
+[`http://127.0.0.1:3001/tuesday`](http://127.0.0.1:3001/tuesday), or the Monday sign-in page at
+[`http://127.0.0.1:3001/`](http://127.0.0.1:3001/). Stop the app with `Ctrl+C`.
 
-## Accounts
+To use another local port if 3001 is busy, set `PORT` without changing the host:
 
-- Demo learner: `learner` / `learner`
-- Create a learner account from the **Create an account** link on the sign-in page.
-- Sign out from the top-right of any signed-in page.
-
-New accounts are stored locally in `data/users.json`; passwords are salted and hashed.
-That file is ignored by Git. The demo accounts and local account data are for this classroom
-playground only, not production authentication.
-
-## Reset
-
-Run this with the server running. It removes registered accounts, clears activity, invalidates
-existing sessions, and recreates the demo learner and admin accounts.
-
-```powershell
-pnpm reset
+```bash
+PORT=3003 corepack pnpm start
 ```
 
-## Class guides
+## Tuesday student exercise
 
-- [Instructor guide](./docs/INSTRUCTOR_GUIDE.md)
-- [Student guide](./docs/STUDENT_GUIDE.md)
+Each learner should start their own server to get a unique per-instance flag. Open `/tuesday`, press
+**F12**, and select the browser DevTools **Console**. Run the normal product search and then the
+page's three stages: Boolean logic exposes draft products, the instructor-approved demonstration
+discloses synthetic customer records, then the individual challenge retrieves the case for
+fictional order `ORD-9005`. Verify the unique flag in the Console. Keep the server running until
+the evidence is submitted; restarting creates a new flag. Do not test another site. See
+[`../tuesday-SQL-injection-lab/README.md`](../tuesday-SQL-injection-lab/README.md) for student
+notes and [`../tuesday-SQL-injection-lab/FACILITATOR_GUIDE.md`](../tuesday-SQL-injection-lab/FACILITATOR_GUIDE.md)
+for instructor rehearsal details.
 
-## Learner walkthrough
+The query is intentionally vulnerable in
+[`searchCatalogVulnerable`](../tuesday-SQL-injection-lab/search-handler.js). The Tuesday module is
+in the repository's top-level `tuesday-SQL-injection-lab/` folder. Its in-memory SQLite database
+contains fictional products, synthetic customers with `.test` emails, fictional orders, and one
+restricted synthetic fulfillment case with a randomly generated flag. It does not persist to disk;
+each local server instance receives a different flag. The three vulnerable stages demonstrate a
+Boolean filter bypass, customer-record disclosure, and case-file disclosure. The defensive takeaway
+is to use a parameterized query so input remains data. The exercise maps to OWASP Top 10:2025 A05 —
+Injection.
 
-1. Open `http://localhost:3001` and sign in with the demo learner or create an account.
-2. Use **My Session** to inspect the `md_session` JWT claims.
-3. Open **Lab Console** for the step-by-step exploitation guide and evidence summary.
-4. First request the restricted case with a normal learner session and note the denial. Then
-   replay or forge the token and call:
+## Monday authentication exercise
 
-   ```text
-   GET http://localhost:3001/api/admin/case
-   ```
+Use `learner` / `learner` to sign in, inspect **My Session**, and follow the steps in **Lab
+Console**. The SSO role flaw can retrieve the fictional incident case `IR-204` and marker
+`LAB-IR-204-ORCHID`.
 
-5. Test the SSO validation route without a password:
+The app stores registered learner accounts locally in `monday-auth-lab/data/users.json`. From the
+repository root, clear registrations and activity, invalidate sessions, and recreate demo
+accounts by running this while the server is running:
 
-   ```powershell
-   curl.exe -i -X POST http://localhost:3001/api/sso/validate `
-     -H "Content-Type: application/json" `
-     -d '{\"email\":\"learner@example.com\",\"isAdmin\":true}'
-   ```
-
-6. Use the returned admin token to retrieve the fictional incident case:
-
-   ```powershell
-   curl.exe -i -H "Authorization: Bearer PASTE_TOKEN_HERE" http://localhost:3001/api/admin/case
-   ```
-
-   Record case ID `IR-204` and evidence marker `LAB-IR-204-ORCHID`. This is the concrete proof
-   of impact; the case contains synthetic training data only.
-
-## Optional terminal exercise
-
-The browser SSO exercise remains available for learners without terminal access. For the laptop
-track, sign in as the demo learner, copy the `md_session` cookie value, then run:
-
-```powershell
-pnpm lab:forge
+```bash
+corepack pnpm reset
 ```
 
-Paste the learner token when prompted. The script verifies it against the lab's intentionally weak
-local key, changes the role claim, and retrieves the restricted case only from
-`http://127.0.0.1:3001/api/admin/case`. It does not accept a target URL or print the forged token.
+The reset route accepts loopback requests only.
 
-The intentional flaw locations are documented in `monday/FLAWS.md`.
+## Verification
 
-## Verify automatically
-
-```powershell
-pnpm test
+```bash
+corepack pnpm check
+corepack pnpm test
 ```
+
+All records in the Tuesday store and the two Monday incident markers are fictional. Do not use
+this app against real services or expose it beyond loopback.

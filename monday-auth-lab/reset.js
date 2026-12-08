@@ -1,8 +1,9 @@
 const http = require('node:http');
+const port = Number(process.env.PORT || 3001);
 
 const request = http.request({
   hostname: '127.0.0.1',
-  port: 3001,
+  port,
   path: '/api/reset',
   method: 'POST',
 }, (response) => {

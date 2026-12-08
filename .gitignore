@@ -1,0 +1,4 @@
+node_modules/
+.env
+monday-auth-lab/data/users.json
+monday-auth-lab/data/users.json.*.tmp

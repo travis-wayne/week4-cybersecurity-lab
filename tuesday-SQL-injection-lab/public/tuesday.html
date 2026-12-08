@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Tuesday — E-commerce SQL Injection Lab</title>
+  <link rel="stylesheet" href="/tuesday/styles.css">
+  <script src="/tuesday/tuesday.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="/" aria-label="Meridian Desk authentication lab">Meridian Market <span>Week 4 training</span></a>
+    <nav aria-label="Main navigation">
+      <a href="/">Monday authentication lab</a>
+      <a href="#console-lab">Tuesday console exercise</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div class="eyebrow">Tuesday practical · e-commerce data</div>
+      <h1>When a product search reaches customer records</h1>
+      <p class="lede">Use your browser’s DevTools Console to search the local store, work through three SQL injection stages with clues, and complete an individual challenge against your own local instance.</p>
+      <div class="badges">
+        <span class="badge local">Local training lab — 127.0.0.1 only</span>
+        <span class="badge warning">INTENTIONALLY VULNERABLE — LOCAL TRAINING ONLY</span>
+      </div>
+      <p class="safety"><strong>This is a teaching simulation.</strong> It is not suitable for real users or production. Keep it on localhost.</p>
+    </section>
+
+    <section class="overview" aria-labelledby="data-title">
+      <div>
+        <div class="eyebrow">A small, believable store dataset</div>
+        <h2 id="data-title">Products, customers, orders, and a case file</h2>
+        <p>The local database has a published product catalog, draft listings, synthetic customer profiles, fictional orders, and a restricted fulfillment case. The three stages move from bypassing the published-product filter, to disclosing customer records, to investigating the order case.</p>
+      </div>
+      <aside class="fake-data" aria-label="Synthetic data notice">
+        <strong>All customer records are fabricated</strong>
+        <span>Names are examples. Email addresses use the reserved <code>.test</code> domain. No real people, addresses, payment details, passwords, or credentials are stored.</span>
+      </aside>
+    </section>
+
+    <section class="console-lab" id="console-lab" aria-labelledby="console-title">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">Guided exercise · browser console</div>
+          <h2 id="console-title">Three payloads, three clues</h2>
+        </div>
+        <span class="step-tag">30–40 min</span>
+      </div>
+
+      <ol class="steps">
+        <li><strong>Confirm the address.</strong> This page must begin with <code>http://127.0.0.1:</code>.</li>
+        <li><strong>Open DevTools.</strong> Press <kbd>F12</kbd> and choose the <strong>Console</strong> tab. This is the browser console, not a general SQL console.</li>
+        <li><strong>Run an ordinary search.</strong> Type the command below and press Enter. It should return product rows only.</li>
+      </ol>
+
+      <div class="command-block">
+        <div class="command-label">Normal product search</div>
+        <pre><code>runLocalSearch('notebook')</code></pre>
+        <p>Try ordinary terms from the seeded catalog, such as <code>desk</code>, <code>outdoor</code>, <code>wireless</code>, or <code>recycled</code>. Search covers product names, SKUs, brands, categories, and descriptions.</p>
+      </div>
+
+      <div class="boolean-block">
+        <div class="eyebrow">Payload 1 of 3 · Boolean-based SQL injection</div>
+        <p>The classic <code>' OR '1'='1</code> form does not work the same way in every query. This route wraps the search term in a SQL <code>LIKE</code> pattern, so use the context-specific example below.</p>
+        <pre><code>runLocalSearch("%' OR 1=1 -- ")</code></pre>
+        <p class="clue"><strong>Clue 1:</strong> The query checks <code>published = 1</code> and then evaluates the search condition. What happens when that condition is joined to a true condition with <code>OR</code>?</p>
+        <p>Expected: 13 product rows, including the three draft listings. This step should not return customers or the case file.</p>
+      </div>
+
+      <div class="demo-block">
+        <div class="eyebrow">Payload 2 of 3 · Customer disclosure</div>
+        <p>This fixed example demonstrates a <strong>UNION-based SQL injection</strong> against the local product-search query. It asks the same SQLite engine to add synthetic customer rows to the product results.</p>
+        <p class="clue"><strong>Clue 2:</strong> Each side of a <code>UNION</code> must return the same number of columns in a compatible order.</p>
+        <pre><code>runLocalSearch("%' UNION ALL SELECT id,name,NULL,NULL,email,city,'customer' FROM customers -- ")</code></pre>
+        <p class="caution"><strong>This command is only for the guided demonstration.</strong> The individual challenge below has its own instructions. Keep all work on this local page and do not test another site.</p>
+      </div>
+
+      <div class="result-notes">
+        <h3>What to look for in the Console</h3>
+        <ul>
+          <li>The helper prints a result count and a table using <code>console.table</code>.</li>
+          <li>Normal results have <code>recordType: "product"</code>.</li>
+          <li>Payload 1 returns the three draft products that normal searches hide.</li>
+          <li>Payload 2 also includes <code>recordType: "customer"</code>, with fake names, <code>.test</code> email addresses, and fictional cities.</li>
+          <li>The helper makes requests only to this page’s fixed <code>/api/tuesday/search</code> endpoint; it accepts no target URL.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="challenge-block" aria-labelledby="challenge-title">
+      <div class="eyebrow">Individual CTF · work on your own</div>
+      <h2 id="challenge-title">Investigate the fulfillment hold</h2>
+      <p>Fictional order <strong>ORD-9005</strong> is paused. Find the restricted case note explaining why, then retrieve the flag stored with that case.</p>
+      <p class="eyebrow">Payload 3 of 3 · Individual case challenge</p>
+      <p class="clue"><strong>Clue 3:</strong> The target is in <code>case_files</code> and has reference <code>ORD-9005</code>. Adapt the same result-column shape to retrieve the case row.</p>
+      <ol>
+        <li>Use <code>runLocalSearch(...)</code> in DevTools to adapt what you learned in the guided demo and query the local case record.</li>
+        <li>Find the row marked <code>recordType: "case"</code>. Read its note and copy its unique <code>flag</code>.</li>
+        <li>Check your answer in the Console: <code>submitLocalFlag('PASTE_YOUR_FLAG_HERE')</code>. A correct flag prints an acceptance message.</li>
+        <li>Submit the flag, a screenshot showing the case row and accepted result, and one sentence describing the exposed information.</li>
+      </ol>
+      <p class="challenge-boundary"><strong>Individual flag:</strong> each running local server instance gets a different random flag. Run your own instance and keep it open until your flag is accepted; restarting the server creates a new flag. If you need a hint, ask the instructor.</p>
+      <p class="challenge-boundary">Both helpers use fixed same-origin routes on this lab. Do not query unrelated systems or submit real information.</p>
+    </section>
+
+    <section class="input-method" aria-labelledby="input-method-title">
+      <div class="eyebrow">Optional comparison · page input</div>
+      <h2 id="input-method-title">Try the same local search from a form</h2>
+      <p>The Console is the primary exercise. This optional form sends the same search term to the same fixed local route, so you can compare a visible app input with the Console method.</p>
+      <form id="page-search-form">
+        <label for="page-search-term">Search term or one of the local exercise inputs</label>
+        <div class="input-row">
+          <input id="page-search-term" name="q" type="text" maxlength="80" autocomplete="off">
+          <button type="submit">Search local catalog</button>
+        </div>
+      </form>
+      <p id="page-search-status" class="input-status" role="status" aria-live="polite"></p>
+      <div id="page-search-results" class="table-scroll" aria-live="polite"></div>
+      <p class="input-boundary">This form is also intentionally vulnerable and for this localhost lab only. It is a search-term field, not a general SQL console; the fixed route sends that term to <code>/api/tuesday/search</code>.</p>
+    </section>
+
+    <section class="explain" aria-labelledby="why-title">
+      <div class="eyebrow">The cause and the fix</div>
+      <h2 id="why-title">The input became part of the SQL</h2>
+      <p>The vulnerable function is <code>searchCatalogVulnerable</code> in the Tuesday lab source. It inserts the search text into a fixed product query and executes that query in SQLite. The guided value changes the query structure so the response includes customer rows; the individual challenge retrieves a restricted case file the same way.</p>
+      <p>In the defensive follow-up, a prepared statement will keep the query structure fixed and bind the search term as data. The same tests should then return no customer or case rows and normally no matching products. A length limit helps bound input but does not prevent SQL injection.</p>
+      <p class="mapping"><strong>OWASP Top 10:2025:</strong> A05 — Injection</p>
+      <p class="scope-note">This demonstrates one vulnerable local route against fabricated data. It does not show that other routes or applications are vulnerable or secure.</p>
+    </section>
+
+    <section class="evidence" aria-labelledby="evidence-title">
+      <div class="eyebrow">Submit your evidence</div>
+      <h2 id="evidence-title">Record what the response proves</h2>
+      <p>Capture the results of all three stages and submit your unique flag. In a short note, explain what each result revealed, describe the fictional fulfillment detail, and state that the data is synthetic and the finding applies only to this local route.</p>
+      <p>Keep this evidence for Thursday’s parameterized-query patch and retest.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>This is a teaching simulation. It is not suitable for real users or production. Keep it on localhost.</p>
+    <a href="/">Return to the Monday authentication exercises</a>
+  </footer>
+</body>
+</html>
