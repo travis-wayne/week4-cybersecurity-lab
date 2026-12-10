@@ -1,10 +1,14 @@
 # Week 4 Cybersecurity Lab
 
-This repository contains three classroom exercises in the Meridian Desk learning environment:
+This repository contains Monday, Tuesday, and Thursday classroom exercises in the Meridian Desk
+learning environment, including separate Monday and Thursday defense paths:
 
 - **Monday — Authentication:** learners inspect JWT sessions and investigate a weak signing
   secret and a client-controlled SSO role. A fictional admin-only incident record demonstrates
   the impact.
+- **Monday defense — Authentication:** learners patch a separate target to verify a local signed
+  identity assertion, derive roles from trusted data, and reject tokens signed with the weak
+  training key. The original Monday attack routes remain unchanged.
 - **Tuesday — SQL injection:** learners use the browser DevTools Console to search a fictional
   e-commerce catalog and work through three stages: bypass the published-product filter, expose
   synthetic customer records, and retrieve a restricted fulfillment case from the same in-memory
@@ -13,8 +17,8 @@ This repository contains three classroom exercises in the Meridian Desk learning
   vulnerable search using a bound SQL parameter, retest the Tuesday controls, observe a per-browser
   rate limit, and use an explicitly in-memory Redis-style counter simulation.
 
-Tuesday and Thursday are separate modules. Thursday’s patch target does not replace the Tuesday
-baseline or change the Monday authentication exercises.
+The Monday defense and Thursday patch targets are separate from their attack baselines. They
+preserve the Monday authentication attacks and Tuesday SQL injection exercise for comparison.
 
 > **Teaching simulation only:** This project intentionally contains vulnerable training routes.
 > This is a teaching simulation. It is not suitable for real users or production. Keep it on
@@ -27,12 +31,13 @@ baseline or change the Monday authentication exercises.
 week4-cybersecurity-lab/
 |-- package.json / pnpm-lock.yaml # one install and command entry point
 |-- monday-auth-lab/              # Monday app and existing authentication exercises
+|-- monday-defense-lab/           # Monday hardened comparison target, walkthrough, and tests
 |-- tuesday-SQL-injection-lab/    # Tuesday routes, fake store database, console lesson, tests, guides
 `-- thursday-defense-lab/         # Thursday patch target, safe logs, rate limit, simulation, tests
 ```
 
-All day modules run through one Express server. The Thursday target is a separate editable copy;
-it does not patch Tuesday's deliberately vulnerable baseline.
+All modules run through one Express server. Monday and Thursday defense targets are separate
+editable copies; they do not patch their deliberately vulnerable baselines.
 
 ## Requirements
 
@@ -160,6 +165,11 @@ The Monday playground remains available at `/`. Learners use the demo account `l
 Console**. The SSO role flaw can be used to retrieve the fictional case `IR-204` and evidence
 marker `LAB-IR-204-ORCHID`.
 
+The separate defense walkthrough is at `/monday-defense`. Students patch
+`monday-defense-lab/patch-target/auth-handler.js`, run four browser checks, and use a Node test to
+verify that a token signed with the known weak training key is rejected. The original Monday
+attack routes remain unchanged. See the [Monday defense student guide](./monday-defense-lab/README.md).
+
 The app also supports local account registration. Account records are stored under `monday-auth-lab/data/users.json` and are ignored by Git. From
 the repository root, clear registrations, activity, and sessions while retaining the demo
 accounts by running:
@@ -179,6 +189,11 @@ The reset endpoint is limited to loopback requests.
 | `/my-session` | Monday session claims |
 | `/lab` | Monday browser exercises |
 | `/admin` | Monday admin exercise |
+| `/monday-defense` | Monday authentication patch and browser retest lesson |
+| `/api/monday-defense/status` | Read the separate Monday target's patch status |
+| `/api/monday-defense/demo/learner-assertion` | Fixed local learner-only IdP fixture for the lesson |
+| `/api/monday-defense/sso/validate` | Separate Monday defense target |
+| `/api/monday-defense/admin/case` | Protected case used by the Monday defense target |
 | `/tuesday` | Tuesday SQL injection lesson |
 | `/api/tuesday/search?q=...` | Fixed local catalog search; GET only |
 | `/api/tuesday/verify-flag` | Local per-instance flag verifier; POST only |
@@ -190,6 +205,9 @@ The reset endpoint is limited to loopback requests.
 | `/api/sso/validate` | Intentionally flawed Monday SSO exercise |
 | `/api/admin/case` | Admin-only fictional Monday incident case |
 | `/api/reset` | Loopback-only Monday classroom reset |
+
+The Monday defense routes verify only the separate learning target; they do not harden the original
+Monday attack endpoints.
 
 The Tuesday and Thursday search endpoints accept one bounded `q` value and return at most 20
 rows. Thursday's safe event log never records the search value or SQL. The separate flag verifier

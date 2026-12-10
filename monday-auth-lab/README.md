@@ -1,7 +1,8 @@
 # Meridian Desk Week 4 Lab
 
 This folder contains the Monday authentication exercises. Monday, Tuesday, and Thursday use one
-Express server; the later lessons do not depend on or modify the Monday authentication routes.
+Express server. The separate Monday defense module adds a hardened comparison target without
+modifying the original Monday attack routes.
 
 > **Teaching simulation only:** The app intentionally includes vulnerable training code. It is not
 > suitable for real users or production. Keep it on localhost.
@@ -27,7 +28,12 @@ To use another local port if 3001 is busy, set `PORT` without changing the host:
 PORT=3003 corepack pnpm start
 ```
 
-## Tuesday and Thursday student exercises
+## Monday defense, Tuesday, and Thursday student exercises
+
+The Monday defense lesson is at `/monday-defense`. It patches a separate copy of the authentication
+handler and retests the SSO role boundary in the browser. The Node test also verifies rejection of
+a token signed with the known weak training key. See
+[`../monday-defense-lab/README.md`](../monday-defense-lab/README.md) for the walkthrough.
 
 For Tuesday, each learner should start their own server to get a unique per-instance flag. Open `/tuesday`, press
 **F12**, and select the browser DevTools **Console**. Run the normal product search and then the

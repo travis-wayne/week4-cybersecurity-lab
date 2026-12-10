@@ -135,7 +135,7 @@
           <p>The SQL statement keeps the same product fields, published filter, and result limit. Only the search value moves into a parameter. SQLite receives the value separately, so quote characters in it are treated as data, not as instructions.</p>
         </article>
       </div>
-      <p>The current target status is <strong id="patch-status">Loading…</strong>. Replace the interpolated query with the prepared-statement pattern below. Keep the existing <code>mapRow</code> function and return the mapped rows. After the query code is correct, change <code>PATCH_STATUS</code> to <code>'patched'</code> as a status annotation. That label alone does not make the query safe, and the retest checks actual behavior.</p>
+      <p>The current target status is <strong id="patch-status">Loading…</strong>. Replace the interpolated query with the prepared-statement pattern below. Keep the existing <code>mapRow</code> function and return the mapped rows. After the query code is correct, use your editor’s Find feature (<kbd>Ctrl+F</kbd>) to locate the <code>PATCH_STATUS</code> declaration near the top of this same file. Change <code>const PATCH_STATUS = 'vulnerable';</code> to <code>const PATCH_STATUS = 'patched';</code>, then save. This is only a status annotation; the retest checks actual behavior.</p>
       <h3>Replace the interpolated query with a bound parameter</h3>
       <p>Prepare one fixed statement with <code>LIKE ?</code>. Bind the complete wildcard pattern as one value, iterate through the rows, map them to the expected API shape, and free the statement in <code>finally</code> whether the query succeeds or throws.</p>
       <pre class="code-sample"><code>const statement = db.prepare(`

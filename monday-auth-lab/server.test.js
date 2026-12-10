@@ -23,11 +23,12 @@ after(async () => {
   delete process.env.MERIDIAN_USER_STORE;
 });
 
-test('the public home page and learner dashboard link to Thursday defense', async () => {
+test('the public home page and learner dashboard link to defense lessons', async () => {
   const homeResponse = await fetch(`${baseUrl}/`);
   assert.equal(homeResponse.status, 200);
   const homePage = await homeResponse.text();
   assert.match(homePage, /href="\/tuesday"[^>]*>Open Tuesday SQL injection lab/);
+  assert.match(homePage, /href="\/monday-defense"[^>]*>Open Monday authentication defense lab/);
   assert.match(homePage, /href="\/thursday"[^>]*>Open Thursday defense lab/);
 
   const loginResponse = await fetch(`${baseUrl}/login`, {
@@ -40,6 +41,8 @@ test('the public home page and learner dashboard link to Thursday defense', asyn
   const dashboardResponse = await fetch(`${baseUrl}/dashboard`, { headers: { cookie } });
   assert.equal(dashboardResponse.status, 200);
   const dashboard = await dashboardResponse.text();
+  assert.match(dashboard, /href="\/monday-defense"/);
+  assert.match(dashboard, /Trusted roles, signing keys, and retest/);
   assert.match(dashboard, /href="\/thursday"/);
   assert.match(dashboard, /Safe logs, SQL patch, and retest/);
 });

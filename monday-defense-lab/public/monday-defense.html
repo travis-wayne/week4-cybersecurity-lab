@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Monday — Harden Authentication</title>
+  <link rel="stylesheet" href="/monday-defense/styles.css">
+  <script src="/monday-defense/monday-defense.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="/">Meridian Desk <span>Week 4 training</span></a>
+    <nav aria-label="Main navigation">
+      <a href="/lab">Monday attack lab</a>
+      <a href="/tuesday">Tuesday SQL injection</a>
+      <a href="/thursday">Thursday defense</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div class="eyebrow">Monday defense practical · authenticate, authorize, verify</div>
+      <h1>Trust the signer. Verify the identity.</h1>
+      <p class="lede">Patch a separate copy of Monday’s authentication flaws, then prove client-controlled roles and weakly signed tokens no longer grant access.</p>
+      <div class="badges">
+        <span class="badge local">Local training lab — 127.0.0.1 only</span>
+        <span class="badge warning">TRAINING TARGET — NOT FOR PRODUCTION</span>
+      </div>
+      <p class="safety"><strong>The original Monday attack lab remains unchanged.</strong> Work only in the defense target below.</p>
+    </section>
+
+    <section class="panel learning" aria-labelledby="outcomes-title">
+      <div>
+        <div class="eyebrow">Learning outcomes</div>
+        <h2 id="outcomes-title">Make identity and role decisions server-side</h2>
+        <p>Use a server-held signing key, verify the issuer’s signed assertion, derive authorization from trusted data, and demonstrate that altered claims cannot reach the restricted case.</p>
+      </div>
+      <ol class="step-map" aria-label="Monday defense sequence">
+        <li><a href="#target"><span>01</span>Inspect the target</a></li>
+        <li><a href="#patch"><span>02</span>Patch trust decisions</a></li>
+        <li><a href="#retest"><span>03</span>Run browser checks</a></li>
+        <li><a href="#signature"><span>04</span>Verify signatures</a></li>
+        <li><a href="#evidence"><span>05</span>Record evidence</a></li>
+      </ol>
+    </section>
+
+    <section class="panel" id="target" aria-labelledby="target-title">
+      <div class="eyebrow">Step 1 · separate target</div>
+      <h2 id="target-title">Inspect the Monday defense target</h2>
+      <p>The existing Monday routes and their attack exercise are intentionally vulnerable. This page calls a separate target file so you can compare the lesson without breaking it.</p>
+      <p><strong>Current defense-target status:</strong> <span id="patch-status">Loading…</span></p>
+      <p>From the repository root, open this exact file:</p>
+      <pre><code>monday-defense-lab/patch-target/auth-handler.js</code></pre>
+      <p>Find <code>issueSession</code> and <code>verifySession</code>. The baseline trusts <code>role</code>/<code>isAdmin</code> from the request and signs and verifies app tokens with <code>TRAINING_WEAK_SECRET</code>.</p>
+      <div class="note"><strong>Assertion boundary:</strong> the fixed learner assertion in this lab is a local teaching fixture representing a trusted issuer. It is not a real identity provider or a production SSO integration.</div>
+    </section>
+
+    <section class="panel" id="patch" aria-labelledby="patch-title">
+      <div class="eyebrow">Step 2 · patch the trust decisions</div>
+      <h2 id="patch-title">Verify the assertion; derive the role</h2>
+      <div class="instruction-grid">
+        <article class="instruction-card">
+          <h3>For app session tokens</h3>
+          <ol>
+            <li>In <code>issueSession</code>, sign with the supplied server-side <code>signingKey</code>, not <code>TRAINING_WEAK_SECRET</code>.</li>
+            <li>In <code>verifySession</code>, verify with that same key and restrict the algorithm, issuer, and audience.</li>
+            <li>Keep the key out of browser code and source control. The local route supplies a fresh process key; restart invalidates old tokens.</li>
+          </ol>
+        </article>
+        <article class="instruction-card">
+          <h3>For SSO authorization</h3>
+          <ol>
+            <li>Reject client-supplied <code>role</code> or <code>isAdmin</code>.</li>
+            <li>Verify <code>request.assertion</code> with <code>idpKey</code>, the expected issuer, audience, and algorithm.</li>
+            <li>Match the verified subject to the supplied email, then use <code>roleForSubject</code>. Never infer the role from request fields.</li>
+          </ol>
+        </article>
+      </div>
+      <h3>Replace <code>issueSession</code> with the verified-assertion flow</h3>
+      <pre class="code-sample"><code>function issueSession(request, { signingKey, idpKey, roleForSubject }) {
+  if (!request || Object.hasOwn(request, 'role') || Object.hasOwn(request, 'isAdmin')) {
+    throw createLabError('client role fields are not accepted', 400);
+  }
+
+  let assertion;
+  try {
+    assertion = jwt.verify(request.assertion, idpKey, {
+      algorithms: ['HS256'],
+      issuer: IDP_ISSUER,
+      audience: IDP_AUDIENCE,
+    });
+  } catch {
+    throw createLabError('valid IdP assertion required', 401);
+  }
+
+  const subject = typeof assertion.sub === 'string' ? assertion.sub.toLowerCase() : '';
+  const email = typeof request.email === 'string' ? request.email.trim().toLowerCase() : '';
+  if (!subject || email !== subject) throw createLabError('assertion identity mismatch', 401);
+
+  const role = roleForSubject(subject);
+  if (!role) throw createLabError('identity is not in the trusted directory', 403);
+
+  const token = jwt.sign(
+    { sub: subject, email: subject, role, iss: APP_ISSUER, aud: APP_AUDIENCE },
+    signingKey,
+    { expiresIn: '15m', algorithm: 'HS256' }
+  );
+  return { email: subject, role, token };
+}</code></pre>
+      <h3>Replace <code>verifySession</code></h3>
+      <pre class="code-sample"><code>function verifySession(token, signingKey) {
+  try {
+    return jwt.verify(token, signingKey, {
+      algorithms: ['HS256'],
+      issuer: APP_ISSUER,
+      audience: APP_AUDIENCE,
+    });
+  } catch {
+    return null;
+  }
+}</code></pre>
+      <p>After both function changes, use your editor’s Find feature (<kbd>Ctrl+F</kbd>) to locate <code>PATCH_STATUS</code> near the top of the file. Change <code>const PATCH_STATUS = 'vulnerable';</code> to <code>const PATCH_STATUS = 'patched';</code>, then save.</p>
+      <p class="warning-note">The annotation is not the security fix. The browser checks and Node test verify actual behavior. In a production system, use your secret manager and the real IdP’s documented signing keys and validation rules.</p>
+      <h3>Optional DevTools Console check</h3>
+      <p>After patching and restarting, open DevTools on this page and run the local request below. It prints only the response status and whether a token was issued—not the token itself.</p>
+      <pre class="code-sample"><code>const identity = await (await fetch('/api/monday-defense/demo/learner-assertion')).json();
+const response = await fetch('/api/monday-defense/sso/validate', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    email: identity.email,
+    assertion: identity.assertion,
+    isAdmin: true
+  })
+});
+const result = await response.json();
+console.log({
+  status: response.status,
+  role: result.role,
+  tokenIssued: Boolean(result.token),
+  error: result.error
+});</code></pre>
+      <p>With the fix, expect HTTP <code>400</code>, no token, and a message that client role fields are not accepted. The Node test below covers signing-key rejection.</p>
+    </section>
+
+    <section class="panel" id="retest" aria-labelledby="retest-title">
+      <div class="eyebrow">Step 3 · restart and retest</div>
+      <h2 id="retest-title">Prove the SSO boundary</h2>
+      <ol class="procedure-list">
+        <li>Save the patch, stop the server with <kbd>Ctrl+C</kbd>, then run <code>corepack pnpm start</code> from the repository root.</li>
+        <li>Refresh this page and select <strong>Run four browser checks</strong>.</li>
+        <li>Confirm a valid learner assertion remains a learner, client role elevation is rejected, and an unverified assertion cannot enter the protected route.</li>
+      </ol>
+      <div class="test-controls">
+        <button id="run-retest" type="button">Run four browser checks</button>
+        <span id="retest-status" class="status" role="status" aria-live="polite">Not run.</span>
+      </div>
+      <div id="retest-results" class="result-list"></div>
+      <p class="section-footnote">The original `/api/sso/validate` and `/admin` routes remain vulnerable for Monday’s attack comparison; these checks use only `/api/monday-defense/*`.</p>
+    </section>
+
+    <section class="panel" id="signature" aria-labelledby="signature-title">
+      <div class="eyebrow">Step 4 · signature regression</div>
+      <h2 id="signature-title">Check the weak-key forgery in Node tests</h2>
+      <p>The browser exercise validates the SSO and authorization flow. The dedicated Node test also creates a token signed with the known training key and verifies that the patched target rejects it.</p>
+      <pre><code>node --test monday-defense-lab/test/monday-defense.test.js</code></pre>
+      <p>Before the patch, the test records that the teaching flaw is present. After the patch and restart, it checks that a token with the old signature is rejected. Never copy a real signing key into the browser console.</p>
+    </section>
+
+    <section class="panel evidence" id="evidence" aria-labelledby="evidence-title">
+      <div class="eyebrow">Step 5 · evidence</div>
+      <h2 id="evidence-title">Record what changed and what passed</h2>
+      <ul>
+        <li>The exact defense-target file and functions changed.</li>
+        <li>Four browser-check results and the Node signature regression result.</li>
+        <li>Why the role comes from verified identity data, not a browser-supplied claim.</li>
+        <li>Why the signing key stays server-side and why the process key invalidates tokens at restart.</li>
+      </ul>
+      <p class="warning-note">Use only the local lesson. Do not copy real cookies, assertions, access tokens, or signing keys into evidence.</p>
+    </section>
+  </main>
+  <footer>
+    <p>Local teaching simulation only. The original Monday attack routes remain intentionally vulnerable.</p>
+    <a href="/lab">Return to Monday attack lab</a>
+  </footer>
+</body>
+</html>

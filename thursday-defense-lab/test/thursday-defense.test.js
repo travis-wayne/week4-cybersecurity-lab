@@ -88,6 +88,9 @@ test('Thursday page and static files load locally and document the correct edit 
   assert.match(html, /Learning outcomes/);
   assert.match(html, /What to do/);
   assert.match(html, /What the fix changes/);
+  assert.match(html, /Ctrl\+F/);
+  assert.match(html, /const PATCH_STATUS = 'vulnerable';/);
+  assert.match(html, /const PATCH_STATUS = 'patched';/);
   assert.match(html, /Expected proof/);
   assert.match(html, /Record evidence/);
   assert.doesNotMatch(html, /https?:\/\/(?!127\.0\.0\.1)/);

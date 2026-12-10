@@ -81,8 +81,10 @@ If Mousepad is not installed, open that exact file in the text editor available 
 
 Before changing anything, find `searchCatalog`, read the current query, and identify the
 interpolated search term. The Thursday route imports this patch-target file directly. Its initial
-`PATCH_STATUS = 'vulnerable'` is a status annotation. Change it to `'patched'` only after
-implementing the query fix; changing the label alone cannot pass the behavior checks.
+`PATCH_STATUS = 'vulnerable'` is a status annotation near the top of this file. After implementing
+the query fix, use your editor’s Find feature (**Ctrl+F**) to locate the declaration and change
+`const PATCH_STATUS = 'vulnerable';` to `const PATCH_STATUS = 'patched';`. Changing the label alone
+cannot pass the behavior checks.
 
 ## 3. Replace interpolation with a prepared statement
 
@@ -115,7 +117,7 @@ The `?` is a placeholder for a value, not a place to concatenate SQL. Binding ke
 structure fixed. `finally` releases the prepared statement after success or failure. The list
 concatenation remains fixed application code; only the search term is bound data.
 
-Save the file and set the status annotation to `PATCH_STATUS = 'patched'`.
+Save the file after updating the status annotation as described above.
 
 Before restarting, review the edit: there should be no `${searchTerm}` in the SQL text; the
 parameter list should contain exactly one search value; the result objects should still pass
