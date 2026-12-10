@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Thursday — Defend, Patch, and Retest</title>
+  <link rel="stylesheet" href="/thursday/styles.css">
+  <script src="/thursday/thursday.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="/">Meridian Market <span>Week 4 training</span></a>
+    <nav aria-label="Main navigation">
+      <a href="/">Monday</a>
+      <a href="/tuesday">Tuesday SQL injection</a>
+      <a href="#logs">Thursday defense</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div class="eyebrow">Thursday practical · investigate, patch, verify</div>
+      <h1>Fix the query. Prove the fix.</h1>
+      <p class="lede">Use safe event metadata to investigate Tuesday’s lab, patch a separate Thursday copy of the vulnerable search, then repeat positive and negative checks.</p>
+      <div class="badges">
+        <span class="badge local">Local training lab — 127.0.0.1 only</span>
+        <span class="badge warning">INTENTIONALLY VULNERABLE — LOCAL TRAINING ONLY</span>
+      </div>
+      <p class="safety"><strong>This is a teaching simulation.</strong> It is not suitable for real users or production. Keep it on localhost.</p>
+    </section>
+
+    <section class="learning-outcomes panel" aria-labelledby="outcomes-title">
+      <div>
+        <div class="eyebrow">Learning outcomes</div>
+        <h2 id="outcomes-title">From evidence to a verified defense</h2>
+        <p>By the end of this lab, you should be able to correlate safe events without overclaiming, explain how parameter binding separates SQL structure from input, prove the fix with positive and negative controls, and describe the limits of rate limiting and an in-memory counter simulation.</p>
+      </div>
+      <ol class="step-map" aria-label="Thursday lab sequence">
+        <li><a href="#logs"><span>01</span>Review events</a></li>
+        <li><a href="#patch-title"><span>02</span>Patch query</a></li>
+        <li><a href="#restart-title"><span>03</span>Retest</a></li>
+        <li><a href="#rate-title"><span>04</span>Rate limit</a></li>
+        <li><a href="#redis-title"><span>05</span>Counter demo</a></li>
+        <li><a href="#evidence-title"><span>06</span>Record evidence</a></li>
+      </ol>
+    </section>
+
+    <section class="panel" id="logs" aria-labelledby="logs-title">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">Step 1 · safe event review</div>
+          <h2 id="logs-title">Correlate the lab activity</h2>
+        </div>
+        <button id="refresh-logs" type="button" class="secondary">Refresh events</button>
+      </div>
+      <p>Start by reviewing the available event evidence, not by guessing at a payload. Events contain time, event ID, day, route, status, result count, outcome, and mode. They deliberately exclude search text, SQL, cookies, flags, and request bodies. Metadata may help correlate actions; it does not prove exactly what someone typed or their intent.</p>
+      <div class="instruction-grid">
+        <article class="instruction-card">
+          <h3>What to do</h3>
+          <ol>
+            <li>Choose <strong>Tuesday</strong> and <strong>Tuesday search</strong>, then apply the filters.</li>
+            <li>Select an event with an outcome and row count that matches the activity you observed.</li>
+            <li>Note its event ID, timestamp, status, route, result count, and mode for your evidence.</li>
+          </ol>
+        </article>
+        <article class="instruction-card">
+          <h3>What to conclude</h3>
+          <p>Use the event ID and time to correlate one recorded action with the lab. State what the metadata supports—and what it cannot establish about the exact input or a person’s intent.</p>
+        </article>
+      </div>
+      <div class="filters">
+        <label>Day
+          <select id="filter-day">
+            <option value="">All days</option>
+            <option value="tuesday">Tuesday</option>
+            <option value="thursday">Thursday</option>
+          </select>
+        </label>
+        <label>Route
+          <select id="filter-route">
+            <option value="">All routes</option>
+            <option value="tuesday-search">Tuesday search</option>
+            <option value="tuesday-flag-check">Tuesday flag check</option>
+            <option value="thursday-search">Thursday search</option>
+            <option value="thursday-rate-limit-reset">Rate-limit reset</option>
+            <option value="thursday-redis-status">Redis demo status</option>
+            <option value="thursday-redis-increment">Redis demo increment</option>
+            <option value="thursday-redis-reset">Redis demo reset</option>
+          </select>
+        </label>
+        <label>Outcome
+          <select id="filter-outcome">
+            <option value="">All outcomes</option>
+            <option value="normal-search">Normal search</option>
+            <option value="boolean-filter-bypass-observed">Boolean filter bypass observed</option>
+            <option value="synthetic-customer-disclosure-observed">Synthetic customer disclosure</option>
+            <option value="case-record-disclosure-observed">Case record disclosure</option>
+            <option value="controlled-query-error">Controlled query error</option>
+            <option value="flag-accepted">Flag accepted</option>
+            <option value="flag-rejected">Flag rejected</option>
+            <option value="rate-limited">Rate limited</option>
+            <option value="rate-counter-reset">Rate counter reset</option>
+            <option value="redis-simulation-status">Redis simulation status</option>
+            <option value="redis-simulation-increment">Redis simulation increment</option>
+            <option value="redis-simulation-reset">Redis simulation reset</option>
+          </select>
+        </label>
+        <button id="apply-log-filters" type="button">Apply filters</button>
+      </div>
+      <p id="log-status" class="status" role="status" aria-live="polite"></p>
+      <div id="log-table" class="table-scroll"></div>
+      <p class="section-footnote">The in-memory log retains up to 200 recent events. It starts empty in a new server process; entries shown here are live lab activity, not sample students.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="patch-title">
+      <div class="eyebrow">Step 2 · edit the Thursday-only copy</div>
+      <h2 id="patch-title">Patch the SQL search</h2>
+      <p>Edit this exact file from the repository root—not the Tuesday baseline:</p>
+      <pre><code>thursday-defense-lab/patch-target/search-handler.js</code></pre>
+      <p>Open it in Mousepad on Kali:</p>
+      <pre><code>mousepad thursday-defense-lab/patch-target/search-handler.js</code></pre>
+      <p>If Mousepad is unavailable, open that exact file in the text editor installed on your system.</p>
+      <div class="instruction-grid">
+        <article class="instruction-card">
+          <h3>Before you edit</h3>
+          <ol>
+            <li>Confirm the file path in your editor title or file browser.</li>
+            <li>Find <code>searchCatalog</code> and identify where the incoming term is interpolated into the SQL template.</li>
+            <li>Leave the Tuesday handler untouched; it remains the vulnerable baseline for comparison.</li>
+          </ol>
+        </article>
+        <article class="instruction-card">
+          <h3>What the fix changes</h3>
+          <p>The SQL statement keeps the same product fields, published filter, and result limit. Only the search value moves into a parameter. SQLite receives the value separately, so quote characters in it are treated as data, not as instructions.</p>
+        </article>
+      </div>
+      <p>The current target status is <strong id="patch-status">Loading…</strong>. Replace the interpolated query with the prepared-statement pattern below. Keep the existing <code>mapRow</code> function and return the mapped rows. After the query code is correct, change <code>PATCH_STATUS</code> to <code>'patched'</code> as a status annotation. That label alone does not make the query safe, and the retest checks actual behavior.</p>
+      <h3>Replace the interpolated query with a bound parameter</h3>
+      <p>Prepare one fixed statement with <code>LIKE ?</code>. Bind the complete wildcard pattern as one value, iterate through the rows, map them to the expected API shape, and free the statement in <code>finally</code> whether the query succeeds or throws.</p>
+      <pre class="code-sample"><code>const statement = db.prepare(`
+  SELECT id, name, category, description, NULL AS email, NULL AS city,
+    'product' AS record_type
+  FROM products
+  WHERE published = 1
+    AND (name || ' ' || sku || ' ' || brand || ' ' || category || ' ' || description) LIKE ?
+  LIMIT 20
+`);
+
+try {
+  statement.bind([`%${searchTerm}%`]);
+  const rows = [];
+  while (statement.step()) rows.push(statement.getAsObject());
+  return rows.map(mapRow);
+} finally {
+  statement.free();
+}</code></pre>
+      <div class="concept-callout">
+        <strong>Check your edit before saving</strong>
+        <ul>
+          <li>The SQL template contains a <code>?</code>, not <code>${searchTerm}</code>.</li>
+          <li><code>statement.bind</code> receives one value: <code>%</code> + search term + <code>%</code>.</li>
+          <li>Every row is passed through <code>mapRow</code>, and <code>statement.free()</code> is inside <code>finally</code>.</li>
+        </ul>
+      </div>
+      <p class="note">Binding keeps user input as data rather than SQL syntax. The Thursday route calls this editable file. Tuesday’s original vulnerable handler remains unchanged for comparison.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="restart-title">
+      <div class="eyebrow">Step 3 · restart and prove it</div>
+      <h2 id="restart-title">Restart the server, then retest</h2>
+      <div class="instruction-grid">
+        <article class="instruction-card">
+          <h3>Restart in order</h3>
+          <ol>
+            <li>Save the Thursday file in your editor.</li>
+            <li>Return to the terminal running the server and press <kbd>Ctrl+C</kbd>.</li>
+            <li>From the repository root, run <code>corepack pnpm start</code>.</li>
+            <li>Wait for the local URL, then refresh this page.</li>
+          </ol>
+        </article>
+        <article class="instruction-card">
+          <h3>Expected proof</h3>
+          <p>The ordinary <code>notebook</code> search must still find the published product. The Boolean control must not return draft IDs 1011–1013; the other two must return no customer or case records, and no flag.</p>
+        </article>
+      </div>
+      <p><strong>Important:</strong> restarting recreates the shared in-memory database, event log, and Tuesday challenge flag. Keep evidence from Tuesday separately. Before retesting, reset this browser’s Thursday rate counter if you have already sent searches. The built-in retest makes four requests.</p>
+      <div class="test-controls">
+        <button id="run-retest" type="button">Run all four retests</button>
+        <span id="retest-status" class="status" role="status" aria-live="polite">Not run.</span>
+      </div>
+      <div id="retest-results" class="result-list"></div>
+      <p class="section-footnote">A passing result requires all four live checks and the <code>PATCH_STATUS = 'patched'</code> annotation. The annotation is not used to decide whether the query is safe.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="rate-title">
+      <div class="eyebrow">Step 4 · observe rate limiting</div>
+      <h2 id="rate-title">Repeated requests are slowed</h2>
+      <p class="warning-note"><strong>Rate limiting may slow repeated requests. It does not fix SQL injection. Parameterized queries are the primary fix.</strong></p>
+      <p>Thursday allows five searches per 30 seconds for each random local browser session. The limit is per browser session, not per loopback IP. Requests from this browser share an opaque HttpOnly cookie; a separate browser receives a separate counter. Counters live only in memory and clear when the server restarts.</p>
+      <ol class="procedure-list">
+        <li>Use the default <code>notebook</code> term, or enter another ordinary local search term.</li>
+        <li>Select <strong>Send six searches</strong>. The first five should be allowed and the next should receive HTTP <code>429</code>.</li>
+        <li>Read the visible status and the <code>Retry-After</code> delay; do not interpret a blocked request as a SQL injection fix.</li>
+        <li>Select <strong>Reset this browser’s counter</strong> and confirm. Only this browser’s in-memory counter is reset.</li>
+      </ol>
+      <div class="rate-controls">
+        <label for="rate-search-term">Local search term</label>
+        <input id="rate-search-term" maxlength="80" value="notebook">
+        <button id="run-rate-test" type="button">Send six searches</button>
+        <button id="reset-rate-limit" type="button" class="secondary">Reset this browser’s counter</button>
+      </div>
+      <p id="rate-status" class="status" role="status" aria-live="polite">No requests sent yet.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="redis-title">
+      <div class="eyebrow">Step 5 · counter and expiry</div>
+      <h2 id="redis-title">Redis-style counter demonstration</h2>
+      <p id="redis-mode" class="simulation-label">Simulation — in-memory preview; no Redis server is connected.</p>
+      <p>This short exercise illustrates the counter and expiry concepts used by Redis. It is not a Redis server connection: the value exists only in this Node process and cannot be shared with another app process.</p>
+      <ol class="procedure-list">
+        <li>Select <strong>INCR demo counter</strong>. The count should become 1 and the first increment starts a 60-second expiry.</li>
+        <li>Increment again and observe that the count rises while the expiry continues to count down.</li>
+        <li>Select <strong>Read TTL</strong> to refresh the displayed remaining time.</li>
+        <li>Wait for expiry or select <strong>Reset demo counter</strong>. The simulation returns to zero.</li>
+      </ol>
+      <div class="redis-controls">
+        <button id="redis-increment" type="button">INCR demo counter</button>
+        <button id="redis-refresh" type="button" class="secondary">Read TTL</button>
+        <button id="redis-reset" type="button" class="secondary">Reset demo counter</button>
+      </div>
+      <p id="redis-status" class="status" role="status" aria-live="polite">Loading simulation state…</p>
+      <ol class="sequence">
+        <li><code>INCR</code> increases the demo count.</li>
+        <li><code>TTL</code> reports the remaining simulated expiry time.</li>
+        <li>Expiry clears only this in-memory demo value.</li>
+      </ol>
+    </section>
+
+    <section class="panel evidence" aria-labelledby="evidence-title">
+      <div class="eyebrow">Step 6 · evidence</div>
+      <h2 id="evidence-title">Record what you verified</h2>
+      <p>Submit a concise record that another instructor can verify:</p>
+      <ul>
+        <li>One safe event’s ID, time, route, outcome, and result count, plus a statement of what that evidence cannot prove.</li>
+        <li>The exact Thursday file and function changed, and a short explanation of how binding protects query structure.</li>
+        <li>All four retest outcomes, including the successful positive product control.</li>
+        <li>The configured rate-limit threshold, observed 429, and counter-reset result.</li>
+        <li>The Redis lesson mode: in-memory simulation; no Redis connection.</li>
+      </ul>
+      <p class="warning-note">Do not include raw search terms, SQL, cookies, flags, request bodies, or personal data in notes or logs. Keep all testing on the local lab.</p>
+    </section>
+  </main>
+  <footer>
+    <p>This is a teaching simulation. It is not suitable for real users or production. Keep it on localhost.</p>
+    <a href="/tuesday">Return to Tuesday’s baseline lab</a>
+  </footer>
+</body>
+</html>

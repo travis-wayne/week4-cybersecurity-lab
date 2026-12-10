@@ -1,6 +1,6 @@
 # Week 4 Cybersecurity Lab
 
-This repository contains two classroom exercises in the Meridian Desk learning environment:
+This repository contains three classroom exercises in the Meridian Desk learning environment:
 
 - **Monday — Authentication:** learners inspect JWT sessions and investigate a weak signing
   secret and a client-controlled SSO role. A fictional admin-only incident record demonstrates
@@ -9,13 +9,17 @@ This repository contains two classroom exercises in the Meridian Desk learning e
   e-commerce catalog and work through three stages: bypass the published-product filter, expose
   synthetic customer records, and retrieve a restricted fulfillment case from the same in-memory
   SQLite database. The individual case flag is unique to each learner's local server instance.
+- **Thursday — Defense:** learners correlate safe event metadata, patch a separate copy of the
+  vulnerable search using a bound SQL parameter, retest the Tuesday controls, observe a per-browser
+  rate limit, and use an explicitly in-memory Redis-style counter simulation.
 
-The Tuesday lab is a separate module. It does not replace or change the Monday authentication
-exercises.
+Tuesday and Thursday are separate modules. Thursday’s patch target does not replace the Tuesday
+baseline or change the Monday authentication exercises.
 
 > **Teaching simulation only:** This project intentionally contains vulnerable training routes.
-> It is not suitable for real users or production. Keep it on localhost and use only the fake data
-> included in this repository. Do not expose it to a network or test real systems.
+> This is a teaching simulation. It is not suitable for real users or production. Keep it on
+> localhost and use only the fake data included in this repository. Do not expose it to a network
+> or test real systems.
 
 ## Repository layout
 
@@ -23,11 +27,12 @@ exercises.
 week4-cybersecurity-lab/
 |-- package.json / pnpm-lock.yaml # one install and command entry point
 |-- monday-auth-lab/              # Monday app and existing authentication exercises
-`-- tuesday-SQL-injection-lab/    # Tuesday routes, fake store database, console lesson, tests, guides
+|-- tuesday-SQL-injection-lab/    # Tuesday routes, fake store database, console lesson, tests, guides
+`-- thursday-defense-lab/         # Thursday patch target, safe logs, rate limit, simulation, tests
 ```
 
-Both day modules run through one Express server. The Tuesday folder does not create a second
-server or require a second checkout.
+All day modules run through one Express server. The Thursday target is a separate editable copy;
+it does not patch Tuesday's deliberately vulnerable baseline.
 
 ## Requirements
 
@@ -123,6 +128,31 @@ alone do not prevent SQL injection.
 The lesson maps to **OWASP Top 10:2025 A05 — Injection**. It is intentionally narrow and does not
 cover all injection types or demonstrate a complete production security review.
 
+## Thursday: defense, patch, and retest
+
+Open `/thursday` on the same local server. Students review safe event metadata, then patch only:
+
+```text
+thursday-defense-lab/patch-target/search-handler.js
+```
+
+The Thursday route calls this separate copy; the Tuesday vulnerable baseline remains unchanged.
+After replacing string interpolation with a prepared statement and bound `LIKE` parameter, save
+the file, restart the server with `Ctrl+C` and `corepack pnpm start`, then run all four Thursday
+retests: ordinary `notebook`, Boolean draft-filter test, customer disclosure test, and case-file
+test. The positive product control must still work while the three unauthorized disclosures are
+blocked.
+
+Thursday search is limited to **5 requests per 30 seconds per random browser session**. Rate
+limiting may slow repeated requests; it does not fix SQL injection. Parameterized queries are the
+primary fix. Event logs retain up to 200 safe metadata-only records in memory and exclude inputs,
+SQL, cookies, flags, and request bodies. The Redis segment is an **in-memory simulation only**;
+no Redis server is connected.
+
+See the [Thursday student guide](./thursday-defense-lab/README.md) and
+[facilitator guide](./thursday-defense-lab/FACILITATOR_GUIDE.md) for exact steps, expected results,
+and troubleshooting.
+
 ## Monday: authentication exercises
 
 The Monday playground remains available at `/`. Learners use the demo account `learner` /
@@ -152,14 +182,19 @@ The reset endpoint is limited to loopback requests.
 | `/tuesday` | Tuesday SQL injection lesson |
 | `/api/tuesday/search?q=...` | Fixed local catalog search; GET only |
 | `/api/tuesday/verify-flag` | Local per-instance flag verifier; POST only |
+| `/thursday` | Thursday safe-log, patch, rate-limit, and counter simulation lesson |
+| `/api/thursday/logs` | Read bounded safe event metadata |
+| `/api/thursday/search?q=...` | Thursday editable patch target with per-session rate limiting |
+| `/api/thursday/rate-limit/reset` | Reset only the current browser's in-memory counter |
+| `/api/thursday/redis-demo/*` | In-memory Redis-style counter simulation; no Redis connection |
 | `/api/sso/validate` | Intentionally flawed Monday SSO exercise |
 | `/api/admin/case` | Admin-only fictional Monday incident case |
 | `/api/reset` | Loopback-only Monday classroom reset |
 
-The Tuesday search endpoint accepts one bounded `q` value, returns at most 20 fake rows, and does
-not return SQL text or echo the search value. The separate flag verifier reports only whether the
-submitted flag matches the current local instance. Neither route accepts a target selector or
-connects to an external service. Browser-console helpers call only these fixed local routes.
+The Tuesday and Thursday search endpoints accept one bounded `q` value and return at most 20
+rows. Thursday's safe event log never records the search value or SQL. The separate flag verifier
+reports only whether the submitted flag matches the current local instance. No route accepts a
+target selector or connects to an external service. Browser helpers use only fixed local routes.
 
 ## Package scripts and offline behavior
 
@@ -168,10 +203,10 @@ connects to an external service. Browser-console helpers call only these fixed l
 - `corepack pnpm check` — check JavaScript syntax and confirm the local SQL.js WASM asset exists.
 - `corepack pnpm reset` — reset Monday demo accounts and activity while the server is running.
 
-After the locked dependencies are installed, the Tuesday page loads its CSS, JavaScript, and
-SQLite WASM from local files. The exercise makes no analytics, telemetry, external API, CDN, or
-remote-font requests. The in-memory catalog is recreated at server startup and is lost when the
-process stops.
+After the locked dependencies are installed, the lesson pages load CSS, JavaScript, and SQLite WASM
+from local files. The exercises make no analytics, external API, CDN, or remote-font requests. The
+in-memory catalog, safe event store, rate-limit counters, and Redis-style simulation are recreated
+at server startup. Restarting also generates a new Tuesday case flag.
 
 ## Repository notes
 

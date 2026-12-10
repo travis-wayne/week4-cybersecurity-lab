@@ -105,9 +105,10 @@ there are no real people, addresses, payment details, passwords, or credentials.
 This proves only that this fixed demonstration route mishandles the lab inputs. It does not
 prove that other routes or applications are vulnerable or secure.
 
-The defensive follow-up is to keep SQL structure fixed and bind the search term with a
-parameterized statement. The same tests should then stop returning customer and case rows. The
-lesson maps to **OWASP Top 10:2025 A05 — Injection**.
+The Thursday defense module has learners apply this fix to a separate Thursday handler and retest
+the same inputs, while leaving this Tuesday baseline intact. See
+[`../thursday-defense-lab/README.md`](../thursday-defense-lab/README.md). The lesson maps to
+**OWASP Top 10:2025 A05 — Injection**.
 
 ## Evidence to submit
 

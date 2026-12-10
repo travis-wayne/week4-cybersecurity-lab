@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const tuesdayRoutes = require('../tuesday-SQL-injection-lab/routes');
+const thursdayRoutes = require('../thursday-defense-lab/routes');
 
 const app = express();
 const JWT_SECRET = 'meridian-week4';
@@ -25,6 +26,7 @@ const incidentCase = Object.freeze({
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(tuesdayRoutes);
+app.use(thursdayRoutes);
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   return {
@@ -464,6 +466,7 @@ function authPage(req, res, register = false) {
           <p>${register ? 'Create a learner account for the classroom workspace.' : 'Sign in to access your Meridian Desk workspace.'}</p>
         </div>
         <a href="/tuesday" style="color:#dcebf3;font-weight:700">Open Tuesday SQL injection lab</a>
+        <a href="/thursday" style="color:#dcebf3;font-weight:700">Open Thursday defense lab</a>
         <small style="color:#9fb1c1">Meridian Week 4 · Authentication Lab</small>
       </section>
       <section class="login-main">
@@ -541,6 +544,7 @@ function authShell(req, res, active, title, subtitle, content, wide = false) {
         <a class="nav-link${active === 'admin' ? ' active' : ''}" href="/admin">Admin Centre</a>
         <a class="nav-link${active === 'lab' ? ' active' : ''}" href="/lab">Lab Console</a>
         <a class="nav-link" href="/tuesday">Tuesday SQL lab</a>
+        <a class="nav-link" href="/thursday">Thursday defense lab</a>
       </nav>
       <div class="lab-mode"><strong>Week 4 lab</strong><br>Local classroom environment</div>
     </aside>
@@ -584,7 +588,7 @@ app.get('/dashboard', (req, res) => {
           <table class="table"><tbody>
             <tr><td><strong>Authentication attacks</strong><br><span class="muted">Monday practical</span></td><td>Today</td></tr>
             <tr><td><strong>SQL injection lab</strong><br><span class="muted">Meridian Desk</span></td><td>Tue</td></tr>
-            <tr><td><strong>Defensive review</strong><br><span class="muted">Logs and rate limits</span></td><td>Thu</td></tr>
+            <tr><td><a href="/thursday"><strong>Defensive review</strong></a><br><span class="muted">Safe logs, SQL patch, and retest</span></td><td>Thu</td></tr>
           </tbody></table>
         </div>
       </section>

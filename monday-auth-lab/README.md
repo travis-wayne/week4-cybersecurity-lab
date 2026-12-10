@@ -1,8 +1,7 @@
 # Meridian Desk Week 4 Lab
 
-This folder contains the Monday authentication exercises and the separate Tuesday SQL injection
-lesson. Both use one Express server; the Tuesday search does not depend on or modify the Monday
-authentication routes.
+This folder contains the Monday authentication exercises. Monday, Tuesday, and Thursday use one
+Express server; the later lessons do not depend on or modify the Monday authentication routes.
 
 > **Teaching simulation only:** The app intentionally includes vulnerable training code. It is not
 > suitable for real users or production. Keep it on localhost.
@@ -28,9 +27,9 @@ To use another local port if 3001 is busy, set `PORT` without changing the host:
 PORT=3003 corepack pnpm start
 ```
 
-## Tuesday student exercise
+## Tuesday and Thursday student exercises
 
-Each learner should start their own server to get a unique per-instance flag. Open `/tuesday`, press
+For Tuesday, each learner should start their own server to get a unique per-instance flag. Open `/tuesday`, press
 **F12**, and select the browser DevTools **Console**. Run the normal product search and then the
 page's three stages: Boolean logic exposes draft products, the instructor-approved demonstration
 discloses synthetic customer records, then the individual challenge retrieves the case for
@@ -39,6 +38,12 @@ the evidence is submitted; restarting creates a new flag. Do not test another si
 [`../tuesday-SQL-injection-lab/README.md`](../tuesday-SQL-injection-lab/README.md) for student
 notes and [`../tuesday-SQL-injection-lab/FACILITATOR_GUIDE.md`](../tuesday-SQL-injection-lab/FACILITATOR_GUIDE.md)
 for instructor rehearsal details.
+
+Thursday is at `/thursday`. It has students review safe metadata logs and patch the separate
+`thursday-defense-lab/patch-target/search-handler.js` copy with a parameterized query. The Thursday
+route then retests normal search and the three Tuesday disclosure cases, demonstrates a five per
+30-second local browser-session limiter, and provides an in-memory Redis-style counter simulation.
+See [`../thursday-defense-lab/README.md`](../thursday-defense-lab/README.md) and its facilitator guide.
 
 The query is intentionally vulnerable in
 [`searchCatalogVulnerable`](../tuesday-SQL-injection-lab/search-handler.js). The Tuesday module is

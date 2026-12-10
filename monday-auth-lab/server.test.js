@@ -23,6 +23,27 @@ after(async () => {
   delete process.env.MERIDIAN_USER_STORE;
 });
 
+test('the public home page and learner dashboard link to Thursday defense', async () => {
+  const homeResponse = await fetch(`${baseUrl}/`);
+  assert.equal(homeResponse.status, 200);
+  const homePage = await homeResponse.text();
+  assert.match(homePage, /href="\/tuesday"[^>]*>Open Tuesday SQL injection lab/);
+  assert.match(homePage, /href="\/thursday"[^>]*>Open Thursday defense lab/);
+
+  const loginResponse = await fetch(`${baseUrl}/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ username: 'learner', password: 'learner' }),
+    redirect: 'manual',
+  });
+  const cookie = loginResponse.headers.get('set-cookie').split(';')[0];
+  const dashboardResponse = await fetch(`${baseUrl}/dashboard`, { headers: { cookie } });
+  assert.equal(dashboardResponse.status, 200);
+  const dashboard = await dashboardResponse.text();
+  assert.match(dashboard, /href="\/thursday"/);
+  assert.match(dashboard, /Safe logs, SQL patch, and retest/);
+});
+
 test('a learner session exposes claims and cannot enter admin', async () => {
   const loginResponse = await fetch(`${baseUrl}/login`, {
     method: 'POST',

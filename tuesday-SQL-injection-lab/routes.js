@@ -1,12 +1,12 @@
 const express = require('express');
 const path = require('node:path');
-const { createDatabase } = require('./database');
+const { getSharedDatabase } = require('./database-instance');
 const { searchCatalogVulnerable } = require('./search-handler');
+const { recordEvent } = require('../thursday-defense-lab/logs');
 
 const MAX_SEARCH_LENGTH = 80;
 const MAX_FLAG_LENGTH = 40;
 const publicDirectory = path.join(__dirname, 'public');
-const databasePromise = createDatabase();
 const router = express.Router();
 
 router.get('/tuesday', (req, res) => {
@@ -43,7 +43,7 @@ router.all('/api/tuesday/search', async (req, res) => {
 
   let db;
   try {
-    db = await databasePromise;
+    db = await getSharedDatabase();
   } catch {
     console.warn('[Tuesday SQLi] Local catalog database unavailable');
     return res.status(503).json({ error: 'The local training catalog is unavailable.' });
@@ -53,6 +53,22 @@ router.all('/api/tuesday/search', async (req, res) => {
     const rows = searchCatalogVulnerable(db, searchTerm);
     const customerRecordsReturned = rows.filter((row) => row.recordType === 'customer').length;
     const caseRecordsReturned = rows.filter((row) => row.recordType === 'case').length;
+    const outcome = caseRecordsReturned > 0
+      ? 'case-record-disclosure-observed'
+      : customerRecordsReturned > 0
+        ? 'synthetic-customer-disclosure-observed'
+        : rows.length > 10
+          ? 'boolean-filter-bypass-observed'
+          : 'normal-search';
+    recordEvent({
+      day: 'tuesday',
+      route: 'tuesday-search',
+      status: 200,
+      resultCount: rows.length,
+      outcome,
+      description: 'Local catalog search completed; event records metadata only.',
+      mode: 'vulnerable',
+    });
     return res.json({
       resultCount: rows.length,
       customerRecordsReturned,
@@ -61,6 +77,14 @@ router.all('/api/tuesday/search', async (req, res) => {
     });
   } catch {
     console.warn('[Tuesday SQLi] Catalog query failed');
+    recordEvent({
+      day: 'tuesday',
+      route: 'tuesday-search',
+      status: 400,
+      outcome: 'controlled-query-error',
+      description: 'Local catalog query was rejected.',
+      mode: 'vulnerable',
+    });
     return res.status(400).json({
       error: 'The search could not be completed. Try a simple product word.',
     });
@@ -81,7 +105,7 @@ router.all('/api/tuesday/verify-flag', async (req, res) => {
 
   let db;
   try {
-    db = await databasePromise;
+    db = await getSharedDatabase();
   } catch {
     console.warn('[Tuesday SQLi] Local challenge database unavailable');
     return res.status(503).json({ error: 'The local challenge is unavailable.' });
@@ -91,7 +115,15 @@ router.all('/api/tuesday/verify-flag', async (req, res) => {
   try {
     statement = db.prepare('SELECT 1 FROM case_files WHERE flag = ? LIMIT 1');
     statement.bind([flag]);
-    return res.json({ correct: statement.step() });
+    const correct = statement.step();
+    recordEvent({
+      day: 'tuesday',
+      route: 'tuesday-flag-check',
+      status: 200,
+      outcome: correct ? 'flag-accepted' : 'flag-rejected',
+      description: 'Local challenge flag verification completed; submitted value is not recorded.',
+    });
+    return res.json({ correct });
   } catch {
     console.warn('[Tuesday SQLi] Challenge verification failed');
     return res.status(500).json({ error: 'The local challenge could not be verified.' });
